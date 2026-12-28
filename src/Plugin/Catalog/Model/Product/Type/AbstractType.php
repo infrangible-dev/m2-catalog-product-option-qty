@@ -2,157 +2,167 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionQty\Plugin\Catalog\Model\Product\Type;
 
 use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductOptionQty\Model\OptionQty;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\Product\Type\AbstractType as ProductType;
 use Magento\Framework\DataObject;
-use Magento\Quote\Model\Quote\Item\Option;
+use Magento\Framework\Exception\LocalizedException;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Takes the quantities of the options from the product page to the cart and the order.
  */
 class AbstractType
 {
-    /** @var Variables */
-    protected $variables;
-
-    public function __construct(Variables $variables)
+    /**
+     * @param Variables $variables
+     * @param OptionQty $optionQty
+     */
+    public function __construct(protected Variables $variables, protected OptionQty $optionQty)
     {
-        $this->variables = $variables;
     }
 
-    public function afterPrepareForCartAdvanced(
-        Product\Type\AbstractType $subject,
-        $result,
-        DataObject $buyRequest
-    ) {
-        if (is_array($result)) {
-            /** @var Product $product */
-            foreach ($result as $product) {
-                $optionQtys = $buyRequest->getData('options_qty');
-
-                if (is_array($optionQtys)) {
-                    /** @var Option $optionIds */
-                    $optionIds = $product->getCustomOption('option_ids');
-
-                    if ($optionIds && ! $this->variables->isEmpty($optionIds->getValue())) {
-                        $optionIdValues = explode(
-                            ',',
-                            $optionIds->getValue()
-                        );
-
-                        foreach ($optionIdValues as $key => $optionId) {
-                            if (array_key_exists(
-                                $optionId,
-                                $optionQtys
-                            )) {
-                                $optionQty = $optionQtys[ $optionId ];
-
-                                $optionKey = sprintf(
-                                    '%s%s',
-                                    $subject::OPTION_PREFIX,
-                                    $optionId
-                                );
-
-                                if ($optionQty < 0.001) {
-                                    unset($optionIdValues[ $key ]);
-
-                                    if (count($optionIdValues) > 0) {
-                                        $optionIds->setValue(
-                                            implode(
-                                                ',',
-                                                $optionIdValues
-                                            )
-                                        );
-                                    } else {
-                                        $customOptions = $product->getCustomOptions();
-
-                                        if (array_key_exists(
-                                            'option_ids',
-                                            $customOptions
-                                        )) {
-                                            unset($customOptions[ 'option_ids' ]);
-                                        }
-
-                                        $product->setCustomOptions($customOptions);
-                                    }
-
-                                    $customOptions = $product->getCustomOptions();
-
-                                    if (array_key_exists(
-                                        $optionKey,
-                                        $customOptions
-                                    )) {
-                                        unset($customOptions[ $optionKey ]);
-                                    }
-
-                                    $product->setCustomOptions($customOptions);
-                                } else {
-                                    $product->addCustomOption(
-                                        sprintf(
-                                            '%s%s',
-                                            $optionKey,
-                                            '_qty'
-                                        ),
-                                        $optionQty
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return $result;
-    }
-
-    public function afterGetOrderOptions(
-        Product\Type\AbstractType $subject,
-        array $result,
+    /**
+     * Checks the quantities before Magento checks the options.
+     *
+     * @param ProductType $subject
+     * @param DataObject $buyRequest
+     * @param Product $product
+     *
+     * @return void
+     * @throws LocalizedException
+     *
+     * @noinspection PhpUnusedParameterInspection
+     */
+    public function beforePrepareForCartAdvanced(
+        ProductType $subject,
+        DataObject $buyRequest,
         Product $product
-    ): array {
-        if (array_key_exists(
-            'options',
-            $result
-        )) {
-            foreach ($result[ 'options' ] as $key => $option) {
-                if (array_key_exists(
-                    'option_id',
-                    $option
-                )) {
-                    $optionId = $option[ 'option_id' ];
+    ): void {
+        $this->optionQty->prepareRequest($product, $buyRequest);
+    }
 
-                    $parentItemProduct = $product->getData('parent_item_product');
+    /**
+     * Saves the quantities of the selected options.
+     *
+     * @param ProductType $subject
+     * @param Product[]|string $result
+     * @param DataObject $buyRequest
+     *
+     * @return Product[]|string
+     */
+    public function afterPrepareForCartAdvanced(
+        ProductType $subject,
+        array|string $result,
+        DataObject $buyRequest
+    ): array|string {
+        $quantities = $buyRequest->getData('options_qty');
 
-                    if ($parentItemProduct) {
-                        $optionProduct = $parentItemProduct;
-                    } else {
-                        $optionProduct = $product;
-                    }
+        if (! is_array($result) || ! is_array($quantities)) {
+            return $result;
+        }
 
-                    $optionQty = $optionProduct->getCustomOption(
-                        sprintf(
-                            '%s%s_qty',
-                            $subject::OPTION_PREFIX,
-                            $optionId
-                        )
-                    );
+        foreach ($result as $product) {
+            $optionIds = $this->variables->stringValueOrDefault($product->getCustomOption('option_ids')?->getValue());
 
-                    if ($optionQty) {
-                        $optionQtyValue = $optionQty->getValue();
+            foreach (explode(',', $optionIds) as $optionId) {
+                $qty = $quantities[$optionId] ?? null;
 
-                        if ($optionQtyValue) {
-                            $result[ 'options' ][ $key ][ 'option_qty' ] = $optionQtyValue;
-                        }
-                    }
+                if (is_numeric($qty) && $qty > 0) {
+                    $product->addCustomOption($this->getQtyCode($subject, $optionId), $qty);
                 }
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Provides the quantities when an item of the cart is edited.
+     *
+     * @param ProductType $subject
+     * @param array $result
+     * @param Product $product
+     * @param DataObject $buyRequest
+     *
+     * @phpstan-param array<string, mixed> $result
+     *
+     * @return array
+     * @phpstan-return array<string, mixed>
+     *
+     * @noinspection PhpUnusedParameterInspection
+     */
+    public function afterProcessBuyRequest(
+        ProductType $subject,
+        array $result,
+        Product $product,
+        DataObject $buyRequest
+    ): array {
+        $quantities = $buyRequest->getData('options_qty');
+
+        if (is_array($quantities)) {
+            $result['options_qty'] = $quantities;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Adds the quantities to the options of the order.
+     *
+     * @param ProductType $subject
+     * @param array $result
+     * @param Product $product
+     *
+     * @phpstan-param array<string, mixed> $result
+     *
+     * @return array
+     * @phpstan-return array<string, mixed>
+     */
+    public function afterGetOrderOptions(ProductType $subject, array $result, Product $product): array
+    {
+        if (! isset($result['options']) || ! is_array($result['options'])) {
+            return $result;
+        }
+
+        $parentProduct = $product->getData('parent_item_product');
+        $optionProduct = $parentProduct instanceof Product ? $parentProduct : $product;
+
+        foreach ($result['options'] as $key => $option) {
+            if (! is_array($option) || ! isset($option['option_id'])) {
+                continue;
+            }
+
+            $optionId = $this->variables->stringValue($option['option_id']);
+            $qty = $optionProduct->getCustomOption($this->getQtyCode($subject, $optionId))?->getValue();
+
+            if ($qty) {
+                $option['option_qty'] = $qty;
+                $result['options'][$key] = $option;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the code of the quantity of an option.
+     *
+     * @param ProductType $subject
+     * @param string $optionId
+     *
+     * @return string
+     */
+    private function getQtyCode(ProductType $subject, string $optionId): string
+    {
+        return sprintf('%s%s_qty', $subject::OPTION_PREFIX, $optionId);
     }
 }

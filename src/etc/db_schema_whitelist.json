@@ -1,0 +1,12 @@
+{
+    "catalog_product_option": {
+        "column": {
+            "qty": true,
+            "qty_steps": true,
+            "qty_sync": true,
+            "qty_none_text": true,
+            "qty_select2": true,
+            "qty_unit": true
+        }
+    }
+}

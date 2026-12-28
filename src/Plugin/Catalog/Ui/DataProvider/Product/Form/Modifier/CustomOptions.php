@@ -2,282 +2,127 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogProductOptionQty\Plugin\Catalog\Ui\DataProvider\Product\Form\Modifier;
 
 use FeWeDev\Base\Arrays;
+use Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions as CustomOptionsModifier;
+use Magento\Framework\Phrase;
 use Magento\Ui\Component\Form\Element\Checkbox;
 use Magento\Ui\Component\Form\Element\DataType\Text;
 use Magento\Ui\Component\Form\Element\Input;
 use Magento\Ui\Component\Form\Field;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Adds the settings of the quantity to the options in the product form.
  */
 class CustomOptions
 {
     public const FIELD_QTY_NAME = 'qty';
-
     public const FIELD_QTY_STEPS_NAME = 'qty_steps';
-
     public const FIELD_QTY_NONE_TEXT_NAME = 'qty_none_text';
-
     public const FIELD_QTY_SYNC_NAME = 'qty_sync';
+    public const FIELD_QTY_SELECT2_NAME = 'qty_select2';
+    public const FIELD_QTY_UNIT_NAME = 'qty_unit';
 
-    public const FIELD_QTY_SYNC_SELECT2 = 'qty_select2';
-
-    public const FIELD_QTY_SYNC_UNIT = 'qty_unit';
-
-    /** @var Arrays */
-    protected $arrays;
-
-    public function __construct(Arrays $arrays)
+    /**
+     * @param Arrays $arrays
+     */
+    public function __construct(protected Arrays $arrays)
     {
-        $this->arrays = $arrays;
     }
 
     /**
+     * Adds the fields.
+     *
+     * @param CustomOptionsModifier $subject
+     * @param array $meta
+     *
+     * @phpstan-param array<int|string, mixed> $meta
+     *
+     * @return array
+     * @phpstan-return array<int|string, mixed>
+     *
      * @noinspection PhpUnusedParameterInspection
      */
-    public function afterModifyMeta(
-        \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions $subject,
-        array $meta
-    ): array {
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_NAME
-            ],
-            $this->getQtyFieldConfig(41)
-        );
+    public function afterModifyMeta(CustomOptionsModifier $subject, array $meta): array
+    {
+        $fields = [
+            $this->getCheckboxConfig(static::FIELD_QTY_NAME, __('Qty')),
+            $this->getInputConfig(static::FIELD_QTY_STEPS_NAME, __('Qty Steps')),
+            $this->getInputConfig(static::FIELD_QTY_NONE_TEXT_NAME, __('None Text')),
+            $this->getCheckboxConfig(static::FIELD_QTY_SYNC_NAME, __('Qty Sync')),
+            $this->getCheckboxConfig(static::FIELD_QTY_SELECT2_NAME, __('Qty Select2')),
+            $this->getCheckboxConfig(static::FIELD_QTY_UNIT_NAME, __('Qty Unit Price'))
+        ];
 
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_STEPS_NAME
-            ],
-            $this->getQtyStepsFieldConfig(42)
-        );
+        foreach ($fields as $index => $config) {
+            $meta = $this->arrays->addDeepValue(
+                $meta,
+                [
+                    CustomOptionsModifier::GROUP_CUSTOM_OPTIONS_NAME,
+                    'children',
+                    CustomOptionsModifier::GRID_OPTIONS_NAME,
+                    'children',
+                    'record',
+                    'children',
+                    CustomOptionsModifier::CONTAINER_OPTION,
+                    'children',
+                    CustomOptionsModifier::CONTAINER_COMMON_NAME,
+                    'children',
+                    $config['dataScope']
+                ],
+                ['arguments' => ['data' => ['config' => $config + ['sortOrder' => 41 + $index]]]]
+            );
+        }
 
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_NONE_TEXT_NAME
-            ],
-            $this->getQtyNoneTextFieldConfig(43)
-        );
-
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_SYNC_NAME
-            ],
-            $this->getQtySyncConfig(44)
-        );
-
-        $meta = $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_SYNC_SELECT2
-            ],
-            $this->getQtySelect2Config(45)
-        );
-
-        return $this->arrays->addDeepValue(
-            $meta,
-            [
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GROUP_CUSTOM_OPTIONS_NAME,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::GRID_OPTIONS_NAME,
-                'children',
-                'record',
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_OPTION,
-                'children',
-                \Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\CustomOptions::CONTAINER_COMMON_NAME,
-                'children',
-                static::FIELD_QTY_SYNC_UNIT
-            ],
-            $this->getQtyUnitConfig(46)
-        );
+        return $meta;
     }
 
-    protected function getQtyFieldConfig(int $sortOrder): array
+    /**
+     * Returns the configuration of a text field.
+     *
+     * @param string $name
+     * @param Phrase $label
+     *
+     * @return array
+     * @phpstan-return array{dataScope: string, ...}
+     */
+    protected function getInputConfig(string $name, Phrase $label): array
     {
         return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Qty'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Checkbox::NAME,
-                        'dataScope'     => static::FIELD_QTY_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder,
-                        'value'         => '0',
-                        'valueMap'      => [
-                            'true'  => '1',
-                            'false' => '0'
-                        ]
-                    ]
-                ]
-            ]
+            'label'         => $label,
+            'componentType' => Field::NAME,
+            'formElement'   => Input::NAME,
+            'dataScope'     => $name,
+            'dataType'      => Text::NAME
         ];
     }
 
-    protected function getQtyStepsFieldConfig(int $sortOrder): array
+    /**
+     * Returns the configuration of a checkbox.
+     *
+     * @param string $name
+     * @param Phrase $label
+     *
+     * @return array
+     * @phpstan-return array{dataScope: string, ...}
+     */
+    protected function getCheckboxConfig(string $name, Phrase $label): array
     {
         return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Qty Steps'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Input::NAME,
-                        'dataScope'     => static::FIELD_QTY_STEPS_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder
-                    ]
-                ]
-            ]
-        ];
-    }
-
-    protected function getQtyNoneTextFieldConfig(int $sortOrder): array
-    {
-        return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('None Text'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Input::NAME,
-                        'dataScope'     => static::FIELD_QTY_NONE_TEXT_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder
-                    ]
-                ]
-            ]
-        ];
-    }
-
-    protected function getQtySyncConfig(int $sortOrder): array
-    {
-        return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Qty Sync'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Checkbox::NAME,
-                        'dataScope'     => static::FIELD_QTY_SYNC_NAME,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder,
-                        'value'         => '0',
-                        'valueMap'      => [
-                            'true'  => '1',
-                            'false' => '0'
-                        ]
-                    ]
-                ]
-            ]
-        ];
-    }
-
-    protected function getQtySelect2Config(int $sortOrder): array
-    {
-        return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Qty Select2'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Checkbox::NAME,
-                        'dataScope'     => static::FIELD_QTY_SYNC_SELECT2,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder,
-                        'value'         => '0',
-                        'valueMap'      => [
-                            'true'  => '1',
-                            'false' => '0'
-                        ]
-                    ]
-                ]
-            ]
-        ];
-    }
-
-    protected function getQtyUnitConfig(int $sortOrder): array
-    {
-        return [
-            'arguments' => [
-                'data' => [
-                    'config' => [
-                        'label'         => __('Qty Unit Price'),
-                        'componentType' => Field::NAME,
-                        'formElement'   => Checkbox::NAME,
-                        'dataScope'     => static::FIELD_QTY_SYNC_UNIT,
-                        'dataType'      => Text::NAME,
-                        'sortOrder'     => $sortOrder,
-                        'value'         => '0',
-                        'valueMap'      => [
-                            'true'  => '1',
-                            'false' => '0'
-                        ]
-                    ]
-                ]
-            ]
+            'label'         => $label,
+            'componentType' => Field::NAME,
+            'formElement'   => Checkbox::NAME,
+            'dataScope'     => $name,
+            'dataType'      => Text::NAME,
+            'value'         => '0',
+            'valueMap'      => ['true' => '1', 'false' => '0']
         ];
     }
 }

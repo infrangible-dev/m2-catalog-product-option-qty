@@ -2,26 +2,27 @@
 
 declare(strict_types=1);
 
-use Infrangible\CatalogProductOptionQty\Block\Product\View\Options\Qty;
-use Magento\Framework\View\TemplateEngine\Php;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
  */
 
-/** @var Php $this */
-/** @var Qty $block */
-?>
+use Infrangible\CatalogProductOptionQty\Block\Product\View\Options\Qty;
 
+/** @var Qty $block */
+
+$optionsConfig = $block->getOptionsConfig();
+
+?>
+<?php if ($optionsConfig !== '[]'): ?>
 <script type="text/x-magento-init">
     {
         "#product-options-wrapper": {
             "productOptionsQty": {
-                "options": <?= /* @noEscape */ $block->getOptionsConfig(); ?>,
-                "priceFormat": <?= /* @noEscape */ $block->getPriceFormatJson(); ?>
+                "options": <?= /* @noEscape */ $optionsConfig ?>
             }
         }
     }
 </script>
+<?php endif; ?>

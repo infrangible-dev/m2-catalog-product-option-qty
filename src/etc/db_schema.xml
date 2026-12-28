@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+
+<!--
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="catalog_product_option" resource="default">
+        <column xsi:type="smallint" name="qty" unsigned="true" nullable="true" identity="false" default="0"
+                comment="Is Qty Enabled"/>
+        <column xsi:type="text" name="qty_steps" nullable="true"
+                comment="Qty Steps"/>
+        <column xsi:type="smallint" name="qty_sync" unsigned="true" nullable="true" identity="false" default="0"
+                comment="Is Qty Synchronized"/>
+        <column xsi:type="varchar" name="qty_none_text" nullable="true" length="255"
+                comment="Text Without Qty"/>
+        <column xsi:type="smallint" name="qty_select2" unsigned="true" nullable="true" identity="false" default="0"
+                comment="Is Select2 Used"/>
+        <column xsi:type="smallint" name="qty_unit" unsigned="true" nullable="true" identity="false" default="0"
+                comment="Is Unit Price Visible"/>
+    </table>
+</schema>

@@ -2,46 +2,66 @@
 
 declare(strict_types=1);
 
-namespace Infrangible\CatalogProductOptionQty\Plugin\Sales\Api;
-
-use Infrangible\CatalogProductOptionQty\Helper\Data;
-use Magento\Sales\Api\Data\OrderInterface;
-use Magento\Sales\Api\Data\OrderSearchResultInterface;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+namespace Infrangible\CatalogProductOptionQty\Plugin\Sales\Api;
+
+use Infrangible\CatalogProductOptionQty\Model\OrderOptionQty;
+use Magento\Sales\Api\Data\OrderInterface;
+use Magento\Sales\Api\Data\OrderSearchResultInterface;
+use Magento\Sales\Api\OrderRepositoryInterface as OrderRepository;
+
+/**
+ * Adds the quantities of the options to orders.
  */
 class OrderRepositoryInterface
 {
-    /** @var Data */
-    protected $helper;
-
-    public function __construct(Data $helper)
+    /**
+     * @param OrderOptionQty $orderOptionQty
+     */
+    public function __construct(protected OrderOptionQty $orderOptionQty)
     {
-        $this->helper = $helper;
     }
 
-    /** @noinspection PhpUnusedParameterInspection */
+    /**
+     * Adds the quantities to a list of orders.
+     *
+     * @param OrderRepository $subject
+     * @param OrderSearchResultInterface $result
+     *
+     * @return OrderSearchResultInterface
+     *
+     * @noinspection PhpUnusedParameterInspection
+     */
     public function afterGetList(
-        \Magento\Sales\Api\OrderRepositoryInterface $subject,
-        OrderSearchResultInterface $orderSearchResult
+        OrderRepository $subject,
+        OrderSearchResultInterface $result
     ): OrderSearchResultInterface {
-        foreach ($orderSearchResult->getItems() as $order) {
-            $this->helper->addProductOptionQtyToOrder($order);
+        foreach ($result->getItems() as $order) {
+            $this->orderOptionQty->addToOrder($order);
         }
 
-        return $orderSearchResult;
+        return $result;
     }
 
-    /** @noinspection PhpUnusedParameterInspection */
-    public function afterGet(
-        \Magento\Sales\Api\OrderRepositoryInterface $subject,
-        OrderInterface $order
-    ): OrderInterface {
-        $this->helper->addProductOptionQtyToOrder($order);
+    /**
+     * Adds the quantities to an order.
+     *
+     * @param OrderRepository $subject
+     * @param OrderInterface $result
+     *
+     * @return OrderInterface
+     *
+     * @noinspection PhpUnusedParameterInspection
+     */
+    public function afterGet(OrderRepository $subject, OrderInterface $result): OrderInterface
+    {
+        $this->orderOptionQty->addToOrder($result);
 
-        return $order;
+        return $result;
     }
 }

@@ -2,171 +2,98 @@
 
 declare(strict_types=1);
 
-namespace Infrangible\CatalogProductOptionQty\Helper;
-
-use FeWeDev\Base\Arrays;
-use FeWeDev\Base\Json;
-use FeWeDev\Base\Variables;
-use Magento\Catalog\Api\Data\CustomOptionExtension;
-use Magento\Catalog\Api\Data\CustomOptionExtensionFactory;
-use Magento\Catalog\Api\Data\ProductOptionExtension;
-use Magento\Catalog\Model\CustomOptions\CustomOption;
-use Magento\Catalog\Model\Product;
-use Magento\Catalog\Model\Product\Option;
-use Magento\Framework\Locale\Format;
-use Magento\Sales\Api\Data\OrderInterface;
-use Magento\Sales\Model\Order\Item;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+namespace Infrangible\CatalogProductOptionQty\Helper;
+
+use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductOptionQty\Model\OptionQty;
+use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\Product\Option;
+use Magento\Framework\Phrase;
+use Magento\Framework\Serialize\Serializer\JsonHexTag;
+
+/**
+ * Prepares the settings of the options for the product page.
  */
 class Data
 {
-    /** @var Variables */
-    protected $variables;
-
-    /** @var Json */
-    protected $json;
-
-    /** @var Arrays */
-    protected $arrays;
-
-    /** @var CustomOptionExtensionFactory */
-    protected $customOptionExtensionFactory;
-
-    /** @var Format */
-    protected $localeFormat;
-
+    /**
+     * @param Variables $variables
+     * @param JsonHexTag $json
+     * @param OptionQty $optionQty
+     */
     public function __construct(
-        Variables $variables,
-        Json $json,
-        Arrays $arrays,
-        CustomOptionExtensionFactory $customOptionExtensionFactory,
-        Format $localeFormat
+        protected Variables $variables,
+        protected JsonHexTag $json,
+        protected OptionQty $optionQty
     ) {
-        $this->variables = $variables;
-        $this->json = $json;
-        $this->arrays = $arrays;
-        $this->customOptionExtensionFactory = $customOptionExtensionFactory;
-        $this->localeFormat = $localeFormat;
     }
 
+    /**
+     * Returns the settings of all options with a quantity as JSON.
+     *
+     * @param Product $product
+     *
+     * @return string
+     */
     public function getOptionsConfig(Product $product): string
     {
         $config = [];
+        $values = $this->getSelectedQuantities($product);
 
-        /** @var Option $option */
-        foreach ($product->getOptions() as $option) {
-            $optionQty = $option->getData('qty');
-
-            if ($optionQty) {
-                $optionQtySteps = $option->getData('qty_steps');
-
-                if ($optionQtySteps) {
-                    $qtyNoneText = $option->getData('qty_none_text');
-
-                    if (! $option->getIsRequire() || ! $this->variables->isEmpty($qtyNoneText)) {
-                        $qtyNoneText = $this->variables->isEmpty($qtyNoneText) ? 'None' : $qtyNoneText;
-
-                        $config[ $option->getId() ][ 'steps' ][] = ['value' => 0, 'label' => __($qtyNoneText)];
-                    }
-
-                    $steps = explode(
-                        ',',
-                        $optionQtySteps
-                    );
-
-                    foreach ($steps as $step) {
-                        $config[ $option->getId() ][ 'steps' ][] = ['value' => $step, 'label' => $step];
-                    }
-                } else {
-                    $config[ $option->getId() ][ 'input' ] = 1;
-                }
-
-                $config[ $option->getId() ][ 'sync' ] = $option->getData('qty_sync') == 1;
-                $config[ $option->getId() ][ 'select2' ] = $option->getData('qty_select2') == 1;
-                $config[ $option->getId() ][ 'unit' ] = $option->getData('qty_unit') == 1;
-                $config[ $option->getId() ][ 'unitPrice' ] = $option->getPrice();
-            }
-        }
-
-        return $this->json->encode($config);
-    }
-
-    public function addProductOptionQtyToOrder(OrderInterface $order)
-    {
-        foreach ($order->getItems() as $item) {
-            if ($item instanceof Item) {
-                $this->addProductOptionQtyToOrderItem($item);
-            }
-        }
-
-        $shippingAssignments = $order->getExtensionAttributes()->getShippingAssignments();
-
-        foreach ($shippingAssignments as $shippingAssignment) {
-            foreach ($shippingAssignment->getItems() as $item) {
-                if ($item instanceof Item) {
-                    $this->addProductOptionQtyToOrderItem($item);
-                }
-            }
-        }
-    }
-
-    public function addProductOptionQtyToOrderItem(Item $item): void
-    {
-        $itemProductOptions = $item->getProductOptions();
-
-        $itemProductOptionsOptions = $this->arrays->getValue(
-            $itemProductOptions,
-            'options',
-            []
-        );
-
-        foreach ($itemProductOptionsOptions as $itemProductOptionsOption) {
-            $itemProductOptionsOptionId = $this->arrays->getValue(
-                $itemProductOptionsOption,
-                'option_id'
-            );
-
-            /** @var Option $productOptionData */
-            $productOptionData = $item->getProductOption();
-
-            if ($productOptionData === null) {
+        foreach ($product->getOptions() ?? [] as $option) {
+            if (! $option instanceof Option || ! $option->getData('qty')) {
                 continue;
             }
 
-            /** @var ProductOptionExtension $productOptionDataAttributes */
-            $productOptionDataAttributes = $productOptionData->getExtensionAttributes();
+            $optionId = $this->variables->intValue($option->getId());
 
-            $customOptions = $productOptionDataAttributes->getCustomOptions();
+            $config[$optionId] = [
+                'sync'    => (bool)$option->getData('qty_sync'),
+                'select2' => (bool)$option->getData('qty_select2'),
+                'unit'    => (bool)$option->getData('qty_unit'),
+                'value'   => is_numeric($values[$optionId] ?? null) ? (float)$values[$optionId] : null
+            ];
 
-            /** @var CustomOption $customOption */
-            foreach ($customOptions as $customOption) {
-                if ($customOption->getOptionId() == $itemProductOptionsOptionId) {
-                    /** @var CustomOptionExtension $customOptionExtensionAttributes */
-                    $customOptionExtensionAttributes = $customOption->getExtensionAttributes();
+            $steps = $this->optionQty->getSteps($option);
 
-                    $customOptionExtensionAttributes =
-                        $customOptionExtensionAttributes ? : $this->customOptionExtensionFactory->create();
+            if (! $steps) {
+                continue;
+            }
 
-                    $itemProductOptionsOptionQty = $this->arrays->getValue(
-                        $itemProductOptionsOption,
-                        'option_qty'
-                    );
-                    if ($itemProductOptionsOptionQty !== null) {
-                        $customOptionExtensionAttributes->setQty(floatval($itemProductOptionsOptionQty));
-                    }
+            if ($this->optionQty->hasNone($option)) {
+                $noneText = $this->variables->stringValueOrDefault($option->getData('qty_none_text'));
 
-                    $customOption->setExtensionAttributes($customOptionExtensionAttributes);
-                }
+                $config[$optionId]['steps'][] = [
+                    'value' => 0,
+                    'label' => $noneText === '' ? __('None')->render() : (new Phrase($noneText))->render()
+                ];
+            }
+
+            foreach ($steps as $step) {
+                $config[$optionId]['steps'][] = ['value' => (float)$step, 'label' => $step];
             }
         }
+
+        return $this->json->serialize($config);
     }
 
-    public function getPriceFormatJson(): string
+    /**
+     * Returns the quantities of the cart item that is edited.
+     *
+     * @param Product $product
+     *
+     * @return array<int|string, mixed>
+     */
+    private function getSelectedQuantities(Product $product): array
     {
-        return $this->json->encode($this->localeFormat->getPriceFormat());
+        $quantities = $product->getPreconfiguredValues()->getData('options_qty');
+
+        return is_array($quantities) ? $quantities : [];
     }
 }
