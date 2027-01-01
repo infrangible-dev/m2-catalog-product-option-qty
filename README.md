@@ -32,6 +32,12 @@ The settings are part of each option, in the section "Customizable Options" of a
   "None Text" is only a placeholder such as "Please select".
 - The quantities are also checked when the product is added to the cart, so only the ones of the list can be ordered.
 
+## Hyvä
+
+For stores with a Hyvä theme, install
+[Infrangible Catalog Product Option Qty Hyvä](https://www.infrangible.dev/modules/catalog-product-option-qty-hyva)
+(`infrangible/m2-catalog-product-option-qty-hyva`) as well.
+
 ## Requirements
 
 - Magento Open Source or Adobe Commerce 2.4.6 or newer
